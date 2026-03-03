@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rachas — Construye hábitos</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,700;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #e8c547;
+    --accent2: #ff6b4a;
+    --text: #f0ead6;
+    --muted: #6b6b6b;
+    --green: #4ecb71;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  header {
+    padding: 32px 24px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .date-display {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .hero {
+    padding: 24px 24px 8px;
+  }
+
+  .hero h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 15px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 12px;
+    padding: 16px 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stats-bar::-webkit-scrollbar { display: none; }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .stat-pill .num {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Habits grid */
+  .habits-section {
+    padding: 8px 24px 120px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    margin-top: 20px;
+  }
+
+  .habits-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .habit-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s, border-color 0.2s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .habit-card:active { transform: scale(0.96); }
+
+  .habit-card.completed {
+    border-color: transparent;
+  }
+
+  .habit-card.completed::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    padding: 1px;
+    background: linear-gradient(135deg, var(--card-color, var(--accent)), transparent 60%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .habit-card.completed .card-bg {
+    opacity: 0.08;
+  }
+
+  .card-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: var(--card-color, var(--accent));
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .habit-emoji {
+    font-size: 26px;
+    margin-bottom: 10px;
+    display: block;
+    line-height: 1;
+    position: relative;
+  }
+
+  .habit-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    position: relative;
+    line-height: 1.3;
+  }
+
+  .habit-streak {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    position: relative;
+  }
+
+  .streak-fire {
+    font-size: 13px;
+  }
+
+  .streak-num {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--card-color, var(--accent));
+  }
+
+  .checkmark {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--card-color, var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    opacity: 0;
+    transform: scale(0);
+    transition: opacity 0.2s, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    color: #000;
+    font-weight: bold;
+  }
+
+  .habit-card.completed .checkmark {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Progress ring for today */
+  .progress-section {
+    padding: 0 24px;
+    display: flex;
+    justify-content: center;
+    margin: 8px 0;
+  }
+
+  .ring-container {
+    position: relative;
+    width: 120px;
+    height: 120px;
+  }
+
+  .ring-container svg {
+    transform: rotate(-90deg);
+  }
+
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-percent {
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .ring-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* FAB */
+  .fab {
+    position: fixed;
+    bottom: 28px;
+    right: 24px;
+    width: 58px;
+    height: 58px;
+    background: var(--accent);
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: #000;
+    box-shadow: 0 4px 24px rgba(232,197,71,0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+    z-index: 100;
+  }
+
+  .fab:hover { transform: scale(1.08); box-shadow: 0 6px 32px rgba(232,197,71,0.5); }
+  .fab:active { transform: scale(0.94); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px 24px 0 0;
+    padding: 28px 24px 40px;
+    width: 100%;
+    max-width: 500px;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .modal-overlay.open .modal {
+    transform: translateY(0);
+  }
+
+  .modal-handle {
+    width: 36px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 24px;
+  }
+
+  .modal h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+
+  .emoji-picker {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .emoji-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 4px;
+    font-size: 18px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .emoji-btn:hover, .emoji-btn.selected {
+    border-color: var(--accent);
+    background: rgba(232,197,71,0.1);
+  }
+
+  .color-picker {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .color-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: var(--text); transform: scale(1.1); }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    color: #000;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 20px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:active { transform: scale(0.98); }
+
+  /* Week dots */
+  .week-dots {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    position: relative;
+  }
+
+  .week-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .week-dot.done {
+    background: var(--card-color, var(--accent));
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    grid-column: 1 / -1;
+  }
+
+  .empty-state .big-emoji { font-size: 48px; margin-bottom: 16px; }
+
+  .empty-state p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  /* Delete button on long press */
+  .delete-btn {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(255,107,74,0.2);
+    border: 1px solid rgba(255,107,74,0.4);
+    color: var(--accent2);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 10;
+  }
+
+  .habit-card.editing .delete-btn { opacity: 1; }
+  .habit-card.editing { animation: wiggle 0.3s ease infinite alternate; }
+
+  @keyframes wiggle {
+    from { transform: rotate(-1deg); }
+    to { transform: rotate(1deg); }
+  }
+
+  /* Completion animation */
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+
+  .habit-card.just-completed {
+    animation: pop 0.35s ease;
+  }
+
+  .confetti-particle {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    pointer-events: none;
+    z-index: 9998;
+    animation: fall 1s ease forwards;
+  }
+
+  @keyframes fall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(80px) rotate(360deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Rachas<span>.</span></div>
+  <div class="date-display" id="dateDisplay"></div>
+</header>
+
+<div class="hero">
+  <h2 id="motivationalText">cada día cuenta</h2>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-pill">
+    <span class="num" id="totalCompleted">0</span>
+    completados hoy
+  </div>
+  <div class="stat-pill">
+    <span class="num" id="bestStreak">0</span>
+    racha más larga 🔥
+  </div>
+  <div class="stat-pill">
+    <span class="num" id="totalHabits">0</span>
+    hábitos activos
+  </div>
+</div>
+
+<div class="progress-section">
+  <div class="ring-container">
+    <svg width="120" height="120" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="50" fill="none" stroke="#2a2a2a" stroke-width="8"/>
+      <circle id="progressRing" cx="60" cy="60" r="50" fill="none" stroke="#e8c547" stroke-width="8"
+        stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"
+        style="transition: stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1)"/>
+    </svg>
+    <div class="ring-text">
+      <div class="ring-percent" id="ringPercent">0%</div>
+      <div class="ring-label">hoy</div>
+    </div>
+  </div>
+</div>
+
+<div class="habits-section">
+  <div class="section-label">Mis hábitos</div>
+  <div class="habits-grid" id="habitsGrid">
+    <!-- Populated by JS -->
+  </div>
+</div>
+
+<button class="fab" id="addBtn" title="Añadir hábito">+</button>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3>Nuevo hábito</h3>
+
+    <div class="form-group">
+      <label class="form-label">Nombre</label>
+      <input type="text" class="form-input" id="habitName" placeholder="ej. Meditar 10 minutos" maxlength="30">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Ícono</label>
+      <div class="emoji-picker" id="emojiPicker">
+        <!-- emojis injected -->
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Color</label>
+      <div class="color-picker" id="colorPicker"></div>
+    </div>
+
+    <button class="btn-primary" id="saveHabit">Guardar hábito</button>
+  </div>
+</div>
+
+<script>
+  const EMOJIS = ['🧘','🏃','💧','📚','🥗','💪','😴','🎯','✍️','🎨','🎵','🌿','🧠','☀️','🚴','🏊','🛑','🍎','🫁','🧹','💊','🙏','📵','🥤','🌙','⚡','🫶','🎸'];
+  const COLORS = ['#e8c547','#ff6b4a','#4ecb71','#5b9cf6','#c47aff','#ff85b3','#ffa552','#4ecfcf'];
+
+  let habits = JSON.parse(localStorage.getItem('rachas_habits') || '[]');
+  let today = new Date().toDateString();
+  let selectedEmoji = EMOJIS[0];
+  let selectedColor = COLORS[0];
+  let editMode = false;
+
+  // Init emoji picker
+  const emojiPicker = document.getElementById('emojiPicker');
+  EMOJIS.forEach((e, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'emoji-btn' + (i === 0 ? ' selected' : '');
+    btn.textContent = e;
+    btn.onclick = () => {
+      document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedEmoji = e;
+    };
+    emojiPicker.appendChild(btn);
+  });
+
+  // Init color picker
+  const colorPicker = document.getElementById('colorPicker');
+  COLORS.forEach((c, i) => {
+    const swatch = document.createElement('div');
+    swatch.className = 'color-swatch' + (i === 0 ? ' selected' : '');
+    swatch.style.background = c;
+    swatch.onclick = () => {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      swatch.classList.add('selected');
+      selectedColor = c;
+    };
+    colorPicker.appendChild(swatch);
+  });
+
+  // Date display
+  const days = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const now = new Date();
+  document.getElementById('dateDisplay').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+
+  // Motivational phrases
+  const phrases = ['cada día cuenta', 'pequeños pasos, grandes cambios', 'la consistencia es poder', 'hoy es el día', 'tú puedes con esto'];
+  document.getElementById('motivationalText').textContent = phrases[now.getDay() % phrases.length];
+
+  function getLast7Days() {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push(d.toDateString());
+    }
+    return days;
+  }
+
+  function getStreak(habit) {
+    let streak = 0;
+    const d = new Date();
+    // Check if completed today
+    if (!habit.completedDates.includes(today)) {
+      d.setDate(d.getDate() - 1);
+    }
+    while (true) {
+      if (habit.completedDates.includes(d.toDateString())) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else break;
+    }
+    return streak;
+  }
+
+  function renderHabits() {
+    const grid = document.getElementById('habitsGrid');
+    grid.innerHTML = '';
+    const last7 = getLast7Days();
+
+    if (habits.length === 0) {
+      grid.innerHTML = `<div class="empty-state">
+        <div class="big-emoji">🌱</div>
+        <p>Aún no tienes hábitos.<br>Toca el <strong>+</strong> para comenzar tu primera racha.</p>
+      </div>`;
+    }
+
+    habits.forEach((habit, idx) => {
+      const completed = habit.completedDates.includes(today);
+      const streak = getStreak(habit);
+      const card = document.createElement('div');
+      card.className = 'habit-card' + (completed ? ' completed' : '');
+      card.style.setProperty('--card-color', habit.color);
+
+      const dots = last7.map(d => `<div class="week-dot ${habit.completedDates.includes(d) ? 'done' : ''}" style="--card-color:${habit.color}"></div>`).join('');
+
+      card.innerHTML = `
+        <div class="card-bg"></div>
+        <span class="habit-emoji">${habit.emoji}</span>
+        <div class="habit-name">${habit.name}</div>
+        <div class="habit-streak">
+          <span class="streak-fire">🔥</span>
+          <span class="streak-num">${streak}</span>
+          <span style="margin-left:2px">${streak === 1 ? 'día' : 'días'}</span>
+        </div>
+        <div class="week-dots">${dots}</div>
+        <div class="checkmark">✓</div>
+        <div class="delete-btn" data-idx="${idx}">✕</div>
+      `;
+
+      card.addEventListener('click', (e) => {
+        if (e.target.classList.contains('delete-btn')) return;
+        if (editMode) return;
+        toggleHabit(idx, card);
+      });
+
+      card.querySelector('.delete-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm(`¿Eliminar "${habit.name}"?`)) {
+          habits.splice(idx, 1);
+          save();
+          renderHabits();
+          updateStats();
+        }
+      });
+
+      // Long press for edit mode
+      let pressTimer;
+      card.addEventListener('pointerdown', () => {
+        pressTimer = setTimeout(() => {
+          document.querySelectorAll('.habit-card').forEach(c => c.classList.toggle('editing'));
+          editMode = !editMode;
+        }, 600);
+      });
+      card.addEventListener('pointerup', () => clearTimeout(pressTimer));
+      card.addEventListener('pointerleave', () => clearTimeout(pressTimer));
+
+      grid.appendChild(card);
+    });
+
+    updateStats();
+  }
+
+  function toggleHabit(idx, card) {
+    const habit = habits[idx];
+    const wasCompleted = habit.completedDates.includes(today);
+
+    if (wasCompleted) {
+      habit.completedDates = habit.completedDates.filter(d => d !== today);
+      card.classList.remove('completed');
+    } else {
+      habit.completedDates.push(today);
+      card.classList.add('completed');
+      card.classList.add('just-completed');
+      spawnConfetti(card);
+      setTimeout(() => card.classList.remove('just-completed'), 400);
+    }
+
+    save();
+    updateStats();
+
+    // Re-render streak
+    setTimeout(renderHabits, 300);
+  }
+
+  function spawnConfetti(el) {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const colors = [el.style.getPropertyValue('--card-color') || '#e8c547', '#fff', '#ff6b4a'];
+    for (let i = 0; i < 12; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-particle';
+      p.style.cssText = `
+        left: ${cx + (Math.random() - 0.5) * 60}px;
+        top: ${cy + (Math.random() - 0.5) * 30}px;
+        background: ${colors[i % colors.length]};
+        animation-delay: ${Math.random() * 0.15}s;
+        animation-duration: ${0.7 + Math.random() * 0.5}s;
+      `;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 1200);
+    }
+  }
+
+  function updateStats() {
+    const completedToday = habits.filter(h => h.completedDates.includes(today)).length;
+    const total = habits.length;
+    const pct = total > 0 ? Math.round((completedToday / total) * 100) : 0;
+
+    document.getElementById('totalCompleted').textContent = completedToday;
+    document.getElementById('totalHabits').textContent = total;
+    document.getElementById('ringPercent').textContent = pct + '%';
+
+    const bestStreak = habits.reduce((best, h) => Math.max(best, getStreak(h)), 0);
+    document.getElementById('bestStreak').textContent = bestStreak;
+
+    const circumference = 314;
+    const offset = circumference - (pct / 100) * circumference;
+    document.getElementById('progressRing').style.strokeDashoffset = offset;
+
+    // Change ring color based on completion
+    const ring = document.getElementById('progressRing');
+    if (pct === 100) ring.style.stroke = '#4ecb71';
+    else if (pct > 50) ring.style.stroke = '#e8c547';
+    else ring.style.stroke = '#e8c547';
+  }
+
+  function save() {
+    localStorage.setItem('rachas_habits', JSON.stringify(habits));
+  }
+
+  // Modal
+  const overlay = document.getElementById('modalOverlay');
+  document.getElementById('addBtn').onclick = () => {
+    overlay.classList.add('open');
+    document.getElementById('habitName').focus();
+    editMode = false;
+    document.querySelectorAll('.habit-card').forEach(c => c.classList.remove('editing'));
+  };
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+
+  document.getElementById('saveHabit').onclick = () => {
+    const name = document.getElementById('habitName').value.trim();
+    if (!name) return;
+
+    habits.push({
+      id: Date.now(),
+      name,
+      emoji: selectedEmoji,
+      color: selectedColor,
+      completedDates: [],
+      createdAt: today
+    });
+
+    save();
+    renderHabits();
+    overlay.classList.remove('open');
+    document.getElementById('habitName').value = '';
+  };
+
+  document.getElementById('habitName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('saveHabit').click();
+  });
+
+  // Click outside edit mode
+  document.addEventListener('click', (e) => {
+    if (editMode && !e.target.closest('.habit-card')) {
+      editMode = false;
+      document.querySelectorAll('.habit-card').forEach(c => c.classList.remove('editing'));
+    }
+  });
+
+  // Add some sample habits on first launch
+  if (habits.length === 0) {
+    habits = [
+      { id: 1, name: 'Beber 2L de agua', emoji: '💧', color: '#5b9cf6', completedDates: [], createdAt: today },
+      { id: 2, name: 'Ejercicio 30 min', emoji: '🏃', color: '#4ecb71', completedDates: [], createdAt: today },
+      { id: 3, name: 'Leer 20 páginas', emoji: '📚', color: '#c47aff', completedDates: [], createdAt: today },
+      { id: 4, name: 'Meditar', emoji: '🧘', color: '#e8c547', completedDates: [], createdAt: today },
+    ];
+    save();
+  }
+
+  renderHabits();
+</script>
+</body>
+</html>
